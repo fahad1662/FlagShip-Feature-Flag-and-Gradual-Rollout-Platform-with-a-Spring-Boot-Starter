@@ -1,0 +1,52 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: flagship-server
+  threads:
+    virtual:
+      enabled: true          # one cheap virtual thread per SSE connection and request
+  datasource:
+    url: jdbc:h2:file:./data/flagship;AUTO_SERVER=TRUE
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate.jdbc.batch_size: 100
+  mvc:
+    async:
+      request-timeout: -1    # SSE streams stay open
+  h2:
+    console:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+flagship:
+  seed-demo: true            # creates demo users, a demo project and flags on first start
+  sse:
+    heartbeat: 15s
+  scheduler:
+    interval: 5s             # how often due scheduled changes are applied
+
+logging:
+  level:
+    io.flagship: INFO
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${FLAGSHIP_DB_URL:jdbc:postgresql://localhost:5432/flagship}
+    username: ${FLAGSHIP_DB_USER:flagship}
+    password: ${FLAGSHIP_DB_PASSWORD:flagship}

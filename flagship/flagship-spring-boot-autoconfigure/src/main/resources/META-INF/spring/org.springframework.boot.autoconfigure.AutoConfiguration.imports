@@ -1,0 +1,4 @@
+io.flagship.spring.FlagShipAutoConfiguration
+io.flagship.spring.aop.FlagShipAspectAutoConfiguration
+io.flagship.spring.metrics.FlagShipMetricsAutoConfiguration
+io.flagship.spring.actuate.FlagShipActuatorAutoConfiguration

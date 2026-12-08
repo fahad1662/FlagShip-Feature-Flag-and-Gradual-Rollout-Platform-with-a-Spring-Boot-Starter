@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${view.flag.key})}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main th:with="base=@{/p/{p}/flags/{f}(p=${project.key},f=${view.flag.key})}">
+  <div th:replace="~{fragments :: flash}"></div>
+  <h1><span th:text="${view.flag.key}"></span> <span class="chip" th:text="${view.flag.type}"></span></h1>
+  <p class="muted"><span th:text="${view.flag.name}"></span> · owner <strong th:text="${view.flag.owner}"></strong>
+    <span th:if="${view.flag.description}" th:text="' · ' + ${view.flag.description}"></span></p>
+
+  <div class="tabs">
+    <a th:each="e : ${view.environments.values()}" th:href="${base} + '?env=' + ${e.environment.key}"
+       th:classappend="${e.environment.key == envKey} ? 'active'">
+      <span th:text="${e.environment.name}"></span>
+      <span th:if="${e.config.killed}" class="chip bad">killed</span>
+    </a>
+  </div>
+
+  <div class="panel killbox">
+    <div class="row" style="align-items:center">
+      <div>
+        <strong>Kill switch</strong> in <span th:text="${ev.environment.name}"></span>:
+        <span th:if="${ev.config.killed}" class="chip bad" th:text="'ON, everyone gets ' + ${ev.config.offVariation}"></span>
+        <span th:unless="${ev.config.killed}" class="chip ok">off</span>
+        <div class="small muted">Turning it on applies at once, even where approval is required, and reaches connected apps within seconds.</div>
+      </div>
+      <form th:if="${canEdit}" th:action="${base} + '/env/' + ${envKey} + '/kill'" method="post" style="flex:0 0 auto; min-width: 320px">
+        <input type="hidden" name="killed" th:value="${!ev.config.killed}">
+        <input type="text" name="reason" placeholder="Reason (required)" required style="margin-bottom:6px">
+        <button th:if="${!ev.config.killed}" class="danger" type="submit">Kill this feature now</button>
+        <button th:if="${ev.config.killed}" class="secondary" type="submit">Turn kill switch off</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <form class="panel" th:action="${base} + '/env/' + ${envKey} + '/config'" method="post">
+      <h3 style="margin-top:0">Targeting in <span th:text="${ev.environment.name}"></span>
+        <span class="muted small" th:text="'· version ' + ${ev.state.version}"></span></h3>
+      <p class="small muted">Evaluated in this order: kill switch → individual targets → rules → percentage rollout → default.</p>
+      <input type="hidden" name="killed" th:value="${form.killed}">
+      <div class="row">
+        <div><label>Default variation</label>
+          <select name="defaultVariation">
+            <option th:each="v : ${view.variations}" th:value="${v.key}" th:text="${v.key} + ' = ' + ${v.value}" th:selected="${v.key == form.defaultVariation}"></option>
+          </select></div>
+        <div><label>Kill-switch variation</label>
+          <select name="offVariation">
+            <option th:each="v : ${view.variations}" th:value="${v.key}" th:text="${v.key}" th:selected="${v.key == form.offVariation}"></option>
+          </select></div>
+      </div>
+
+      <h3>1 · Individual users</h3>
+      <div th:each="t : ${form.targets}">
+        <label th:text="'Always serve ' + ${t.key} + ' to (user keys, comma separated)'"></label>
+        <input type="text" th:name="'target_' + ${t.key}" th:value="${t.value}">
+      </div>
+
+      <h3>2 · Rules <span class="small muted">(first match wins)</span></h3>
+      <ul class="small" th:if="${!#lists.isEmpty(ruleDescriptions)}"><li th:each="d : ${ruleDescriptions}" th:text="${d}"></li></ul>
+      <p class="small muted" th:if="${#lists.isEmpty(ruleDescriptions)}">No rules.</p>
+      <details>
+        <summary>Edit rules as JSON</summary>
+        <textarea class="code" name="rulesJson" th:text="${form.rulesJson}"></textarea>
+        <p class="small muted">Each rule: <code>{"id":"bd-pro","condition":{...},"variation":"on"}</code> or with
+          <code>"rollout":{"weights":[{"variation":"on","weight":50000},{"variation":"off","weight":50000}]}</code> (weights in thousandths of a percent).
+          Conditions: <code>{"type":"attribute","attribute":"country","operator":"in","values":["BD"]}</code>, <code>{"type":"and"|"or","conditions":[...]}</code>,
+          <code>{"type":"not","condition":{...}}</code>, <code>{"type":"segment","segment":"beta-testers"}</code>.
+          Operators: equals, not_equals, in, not_in, contains, not_contains, starts_with, ends_with, matches (regex),
+          semver_eq/gt/gte/lt/lte, gt/gte/lt/lte, before, after (ISO dates).</p>
+      </details>
+
+      <h3>3 · Percentage rollout</h3>
+      <label style="font-weight:400"><input type="checkbox" name="rolloutEnabled" value="on" th:checked="${form.rolloutEnabled}"> Split everyone not matched above</label>
+      <div class="row">
+        <div th:each="w : ${form.weights}">
+          <label th:text="${w.key} + ' %'"></label>
+          <input type="number" step="0.001" min="0" max="100" th:name="'weight_' + ${w.key}" th:value="${w.value}">
+        </div>
+      </div>
+      <p class="small muted">Users keep their variation when you raise a percentage: going from 10% to 20% only adds users.
+        Keep the variation you are ramping up first in the list.</p>
+      <details><summary>Advanced</summary>
+        <label>Bucket by attribute (default: user key)</label><input type="text" name="bucketBy" th:value="${form.bucketBy}" placeholder="key">
+        <label>Salt (change to reshuffle who is in the rollout)</label><input type="text" name="salt" th:value="${form.salt}">
+      </details>
+
+      <h3>Save</h3>
+      <label>Reason (required, kept in history)</label>
+      <input type="text" name="reason" required placeholder="Ramp to 20% after error rate stayed flat">
+      <label>Schedule for (optional, your local time)</label>
+      <input type="datetime-local" name="scheduledAt">
+      <input type="hidden" name="tz" id="tz">
+      <p class="small muted" th:if="${ev.environment.requireApproval}">Changes here wait for approval by a second person.</p>
+      <button th:if="${canEdit}" type="submit">Save targeting</button>
+      <span th:unless="${canEdit}" class="muted small">You have read-only access.</span>
+    </form>
+
+    <div>
+      <div class="panel" id="preview">
+        <h3 style="margin-top:0">Preview an evaluation</h3>
+        <form th:action="${base} + '/env/' + ${envKey} + '/preview'" method="post">
+          <label>User key</label><input type="text" name="userKey" th:value="${previewUser}" placeholder="user-42">
+          <label>Attributes (JSON)</label><textarea name="attributes" rows="3" th:text="${previewAttrs}"></textarea>
+          <p><button class="secondary" type="submit">Evaluate</button></p>
+        </form>
+        <div th:if="${previewResult != null}" class="flash ok">
+          Serves <strong th:text="${previewResult.variation}"></strong> = <code th:text="${previewResult.value}"></code>
+          because <strong th:text="${previewResult.reason}"></strong><span th:if="${previewResult.ruleId}" th:text="' (rule ' + ${previewResult.ruleId} + ')'"></span>.
+          <div class="small" th:if="${previewResult.errorMessage}" th:text="${previewResult.errorMessage}"></div>
+        </div>
+        <p class="small muted">Uses the same evaluator as the Spring Boot starter, so applications get exactly this answer.</p>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0">Usage and experiment</h3>
+        <p class="small">Last evaluated: <strong th:text="${ev.state.lastEvaluatedAt != null ? #temporals.format(ev.state.lastEvaluatedAt, 'yyyy-MM-dd HH:mm') + ' UTC' : 'never'}"></strong>
+          · evaluations reported: <strong th:text="${ev.state.evaluationCount}"></strong></p>
+        <p class="small" th:if="${ev.state.uniformSince != null}">Everyone gets <code th:text="${ev.state.uniformVariation}"></code>
+          since <span th:text="${#temporals.format(ev.state.uniformSince, 'yyyy-MM-dd')}"></span>.</p>
+        <a class="btn secondary small" th:href="${base} + '/env/' + ${envKey} + '/experiment'">Experiment report</a>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0">History in <span th:text="${ev.environment.name}"></span></h3>
+        <div th:each="v : ${versions}" style="border-top:1px solid var(--border); padding:8px 0">
+          <div><strong th:text="'v' + ${v.version}"></strong> · <span th:text="${v.summary}"></span>
+            <span class="small muted" th:text="' · ' + ${v.author} + (${v.approvedBy} != null ? ', approved by ' + ${v.approvedBy} : '') + ' · ' + ${#temporals.format(v.createdAt, 'yyyy-MM-dd HH:mm')}"></span></div>
+          <div class="small" th:text="'“' + ${v.reason} + '”'"></div>
+          <details><summary class="small">Diff</summary><pre class="diff" th:text="${v.diff}"></pre></details>
+          <form th:if="${canEdit and v.version != ev.state.version}" class="inline"
+                th:action="${base} + '/env/' + ${envKey} + '/restore/' + ${v.version}" method="post">
+            <input type="hidden" name="reason" th:value="'Restore version ' + ${v.version}">
+            <button class="small secondary" type="submit">Restore this version</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Flag details</h2>
+  <form class="panel" th:action="${base} + '/definition'" method="post">
+    <div class="row">
+      <div><label>Name</label><input type="text" name="name" th:value="${view.flag.name}"></div>
+      <div><label>Owner</label><input type="text" name="owner" th:value="${view.flag.owner}"></div>
+    </div>
+    <label>Description</label><input type="text" name="description" th:value="${view.flag.description}">
+    <label>Variations (shared by all environments)</label>
+    <textarea name="variationsJson" rows="8" th:text="${variationsJson}"></textarea>
+    <p th:if="${canEdit}"><button class="secondary" type="submit">Save details</button></p>
+  </form>
+  <form th:if="${isAdmin}" th:action="${base} + '/archive'" method="post">
+    <button class="danger small" type="submit">Archive flag</button>
+    <span class="small muted">Removes it from snapshots; applications fall back to their code defaults.</span>
+  </form>
+</main>
+<script>document.getElementById('tz').value = Intl.DateTimeFormat().resolvedOptions().timeZone;</script>
+</body>
+</html>

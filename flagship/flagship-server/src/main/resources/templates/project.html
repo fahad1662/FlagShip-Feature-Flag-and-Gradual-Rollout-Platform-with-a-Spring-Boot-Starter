@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${project.name})}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <div th:replace="~{fragments :: flash}"></div>
+  <h1 th:text="${project.name}">Project</h1>
+  <p class="muted" th:text="${project.description}"></p>
+  <p th:if="${pendingCount > 0}">
+    <a class="chip warn" th:href="@{/p/{p}/changes(p=${project.key})}" th:text="${pendingCount} + ' change(s) waiting for approval'"></a>
+  </p>
+
+  <h2>Flags <a th:if="${canEdit}" class="btn small" style="margin-left:8px" th:href="@{/p/{p}/flags/new(p=${project.key})}">+ New flag</a></h2>
+  <table>
+    <tr>
+      <th>Flag</th><th>Type</th><th>Owner</th>
+      <th th:each="e : ${environments}" th:text="${e.name}"></th>
+    </tr>
+    <tr th:each="f : ${flags}">
+      <td><a th:href="@{/p/{p}/flags/{f}(p=${project.key},f=${f.flag.key})}" th:text="${f.flag.key}"></a>
+        <div class="small muted" th:text="${f.flag.name != f.flag.key ? f.flag.name : ''}"></div></td>
+      <td class="small" th:text="${f.flag.type}"></td>
+      <td class="small" th:text="${f.flag.owner}"></td>
+      <td th:each="e : ${environments}" th:with="ev=${f.environments[e.key]}">
+        <th:block th:if="${ev != null}">
+          <span th:if="${ev.config.killed}" class="chip bad">killed</span>
+          <span th:if="${!ev.config.killed and ev.config.rollout != null}" class="chip info"
+                th:text="${'split ' + #strings.listJoin(ev.config.rollout.weights.![variation + ' ' + (weight/1000.0) + '%'], ', ')}"></span>
+          <span th:if="${!ev.config.killed and ev.config.rollout == null}" class="chip"
+                th:text="${'default: ' + ev.config.defaultVariation}"></span>
+          <span th:if="${!#lists.isEmpty(ev.config.rules)}" class="chip" th:text="${#lists.size(ev.config.rules)} + ' rule(s)'"></span>
+        </th:block>
+      </td>
+    </tr>
+  </table>
+
+  <h2>Segments <a th:if="${canEdit}" class="btn small" style="margin-left:8px" th:href="@{/p/{p}/segments/new(p=${project.key})}">+ New segment</a></h2>
+  <p class="muted small" th:if="${#lists.isEmpty(segments)}">No segments yet.</p>
+  <table th:unless="${#lists.isEmpty(segments)}">
+    <tr><th>Segment</th><th>Who is in it</th><th>Version</th></tr>
+    <tr th:each="s : ${segments}">
+      <td><a th:href="@{/p/{p}/segments/{s}(p=${project.key},s=${s.entity.key})}" th:text="${s.entity.key}"></a>
+        <div class="small muted" th:text="${s.segment.name}"></div></td>
+      <td class="small"><span th:text="${s.description}"></span>
+        <span class="muted" th:if="${!#sets.isEmpty(s.segment.included)}" th:text="' + ' + ${#sets.size(s.segment.included)} + ' listed users'"></span></td>
+      <td class="small" th:text="${s.entity.version}"></td>
+    </tr>
+  </table>
+
+  <h2 id="environments">Environments</h2>
+  <table>
+    <tr><th>Environment</th><th>SDK key</th><th>Approval</th><th>Snapshot</th><th th:if="${isAdmin}"></th></tr>
+    <tr th:each="e : ${environments}">
+      <td th:text="${e.name}"></td>
+      <td><code th:if="${canEdit}" th:text="${e.sdkKey}"></code><span th:unless="${canEdit}" class="muted small">editors and above</span></td>
+      <td><span th:if="${e.requireApproval}" class="chip warn">second person required</span><span th:unless="${e.requireApproval}" class="chip">direct</span></td>
+      <td class="small" th:text="'v' + ${e.snapshotVersion}"></td>
+      <td th:if="${isAdmin}" class="right">
+        <form class="inline" th:action="@{/p/{p}/environments/{e}(p=${project.key},e=${e.key})}" method="post">
+          <input type="hidden" name="requireApproval" th:value="${!e.requireApproval}">
+          <button class="small secondary" type="submit" th:text="${e.requireApproval ? 'Turn approval off' : 'Require approval'}"></button>
+        </form>
+        <form class="inline" th:action="@{/p/{p}/environments/{e}(p=${project.key},e=${e.key})}" method="post">
+          <input type="hidden" name="action" value="rotate">
+          <button class="small secondary" type="submit">Rotate key</button>
+        </form>
+      </td>
+    </tr>
+  </table>
+  <form th:if="${isAdmin}" class="panel" style="margin-top:12px" th:action="@{/p/{p}/environments(p=${project.key})}" method="post">
+    <div class="row">
+      <div><label>New environment key</label><input type="text" name="key" placeholder="qa" required></div>
+      <div><label>Name</label><input type="text" name="name" placeholder="QA" required></div>
+      <div><label>&nbsp;</label><label style="font-weight:400"><input type="checkbox" name="requireApproval" value="true"> Require approval</label></div>
+    </div>
+    <button class="small" type="submit">Add environment</button>
+  </form>
+
+  <h2 id="members">Members</h2>
+  <table>
+    <tr><th>User</th><th>Role</th></tr>
+    <tr th:each="m : ${members}"><td th:text="${m.user.displayName} + ' (' + ${m.user.username} + ')'"></td><td><span class="chip" th:text="${m.role}"></span></td></tr>
+  </table>
+  <form th:if="${isAdmin}" class="panel" style="margin-top:12px" th:action="@{/p/{p}/members(p=${project.key})}" method="post">
+    <div class="row">
+      <div><label>Username</label><input type="text" name="username" required></div>
+      <div><label>Role</label>
+        <select name="role">
+          <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
+          <option value="REMOVE">Remove from project</option>
+        </select></div>
+    </div>
+    <p class="small muted">Viewer: read only. Editor: change flags (production changes wait for approval). Approver: also approves others' changes. Admin: also members and environments.</p>
+    <button class="small" type="submit">Save member</button>
+  </form>
+</main>
+</body>
+</html>

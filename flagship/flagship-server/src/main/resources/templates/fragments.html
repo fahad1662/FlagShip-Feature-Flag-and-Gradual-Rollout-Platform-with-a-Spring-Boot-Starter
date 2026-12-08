@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title} + ' · FlagShip'">FlagShip</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="nav" class="top">
+  <a class="brand" th:href="@{/}">⚑ FlagShip</a>
+  <nav th:if="${project != null}">
+    <a th:href="@{/p/{p}(p=${project.key})}" th:text="${project.name}">Project</a>
+    <a th:href="@{/p/{p}/changes(p=${project.key})}">Changes</a>
+    <a th:href="@{/p/{p}/stale(p=${project.key})}">Stale flags</a>
+  </nav>
+  <nav th:if="${project == null}"></nav>
+  <span class="user" sec:authorize="isAuthenticated()">
+    <span sec:authentication="name">user</span>
+    <span th:if="${role != null}" th:text="'· ' + ${role}"></span>
+    <form th:action="@{/logout}" method="post"><button class="small secondary" type="submit">Sign out</button></form>
+  </span>
+</header>
+<div th:fragment="flash">
+  <div class="flash ok" th:if="${message}" th:text="${message}"></div>
+  <div class="flash bad" th:if="${errors}">
+    <strong>That change was not saved:</strong>
+    <ul><li th:each="e : ${errors}" th:text="${e}"></li></ul>
+  </div>
+</div>
+</body>
+</html>

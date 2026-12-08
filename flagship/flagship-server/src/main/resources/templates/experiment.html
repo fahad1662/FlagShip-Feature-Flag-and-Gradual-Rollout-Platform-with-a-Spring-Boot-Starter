@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Experiment')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <h1>Experiment: <span th:text="${flagKey}"></span> <span class="chip" th:text="${envKey}"></span></h1>
+  <p><a th:href="@{/p/{p}/flags/{f}(p=${project.key},f=${flagKey},env=${envKey})}">← back to flag</a></p>
+  <form method="get" class="panel" th:if="${!#lists.isEmpty(goals)}">
+    <label>Goal</label>
+    <select name="goal" onchange="this.form.submit()">
+      <option th:each="g : ${goals}" th:value="${g}" th:text="${g}" th:selected="${g == goal}"></option>
+    </select>
+  </form>
+  <p class="muted" th:if="${#lists.isEmpty(goals)}">No goal events yet. Call <code>flagClient.track("goal-name", context)</code> in your application.</p>
+
+  <th:block th:if="${report != null}">
+    <div class="flash bad" th:if="${report.srmDetected}">
+      <strong>Sample ratio mismatch.</strong> The split of exposed users does not match the configured weights
+      (χ² = <span th:text="${#numbers.formatDecimal(report.srmChiSquare, 1, 2)}"></span>,
+      p = <span th:text="${#numbers.formatDecimal(report.srmPValue, 1, 6)}"></span>). Don't trust these results until the cause is found.
+    </div>
+    <div class="flash ok" th:if="${report.srmPValue != null and !report.srmDetected}">
+      Split looks healthy (SRM check p = <span th:text="${#numbers.formatDecimal(report.srmPValue, 1, 4)}"></span>, against the <span th:text="${report.splitSource}"></span>).
+    </div>
+    <table>
+      <tr><th>Variation</th><th>Exposed users</th><th>Share (expected)</th><th>Converted</th><th>Conversion</th><th>vs control</th><th>95% CI of difference</th><th>p-value</th></tr>
+      <tr th:each="v : ${report.variations}">
+        <td><strong th:text="${v.variation}"></strong> <span th:if="${v.control}" class="chip">control</span></td>
+        <td th:text="${v.exposed}"></td>
+        <td class="small"><span th:text="${v.observedShare != null ? #numbers.formatPercent(v.observedShare, 1, 1) : '-'}"></span>
+          <span class="muted" th:text="${v.expectedShare != null ? '(' + #numbers.formatPercent(v.expectedShare, 1, 1) + ')' : ''}"></span></td>
+        <td th:text="${v.converted}"></td>
+        <td th:text="${#numbers.formatPercent(v.rate, 1, 2)}"></td>
+        <td><span th:if="${v.lift != null}" th:text="${(v.lift >= 0 ? '+' : '') + #numbers.formatPercent(v.lift, 1, 1)}"></span>
+          <span th:if="${v.significant}" class="chip ok">significant</span>
+          <span th:if="${!v.control and v.pValue != null and !v.significant}" class="chip">not significant</span></td>
+        <td class="small"><span th:if="${v.ciLow != null}" th:text="${#numbers.formatDecimal(v.ciLow * 100, 1, 2)} + ' to ' + ${#numbers.formatDecimal(v.ciHigh * 100, 1, 2)} + ' pp'"></span></td>
+        <td class="small" th:text="${v.pValue != null ? #numbers.formatDecimal(v.pValue, 1, 4) : ''}"></td>
+      </tr>
+    </table>
+    <ul class="small muted"><li th:each="n : ${report.notes}" th:text="${n}"></li></ul>
+    <p class="small muted">Exposed: distinct users assigned by the percentage split. Converted: exposed users with the goal event at or after exposure.
+      Significance: two-sided two-proportion z-test against the control at α = 0.05. SRM: chi-square goodness of fit, flagged when p &lt; 0.001.</p>
+  </th:block>
+</main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Sign in')}"></head>
+<body>
+<main style="max-width: 380px; padding-top: 80px;">
+  <h1>⚑ FlagShip</h1>
+  <p class="muted">Feature flags and gradual rollouts</p>
+  <div class="flash bad" th:if="${param.error}">Wrong username or password.</div>
+  <div class="flash ok" th:if="${param.logout}">You have signed out.</div>
+  <form class="panel" th:action="@{/login}" method="post">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autofocus>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password">
+    <p><button type="submit">Sign in</button></p>
+  </form>
+  <p class="small muted">Demo users: admin/admin123, alice/alice123 (editor), bob/bob123 (approver), victor/victor123 (viewer).</p>
+</main>
+</body>
+</html>

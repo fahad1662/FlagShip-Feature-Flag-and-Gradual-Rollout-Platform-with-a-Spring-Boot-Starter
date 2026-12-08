@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('New flag')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <div th:replace="~{fragments :: flash}"></div>
+  <h1>New flag</h1>
+  <form class="panel" th:action="@{/p/{p}/flags(p=${project.key})}" method="post">
+    <div class="row">
+      <div><label>Key (used in code)</label><input type="text" name="key" placeholder="new-checkout" required></div>
+      <div><label>Name</label><input type="text" name="name" placeholder="New checkout flow"></div>
+      <div><label>Type</label>
+        <select name="type"><option th:each="t : ${types}" th:value="${t}" th:text="${t}"></option></select></div>
+      <div><label>Owner</label><input type="text" name="owner" placeholder="defaults to you"></div>
+    </div>
+    <label>Description</label><input type="text" name="description">
+    <label>Variations (JSON, optional)</label>
+    <textarea name="variationsJson" rows="6" placeholder='[{"key":"on","value":true},{"key":"off","value":false}]'></textarea>
+    <p class="small muted">Leave empty for sensible defaults: on/off for BOOLEAN, control/treatment for STRING, low/high for NUMBER.
+      The new flag serves its off (or first) variation everywhere until you change its targeting.</p>
+    <button type="submit">Create flag</button>
+  </form>
+</main>
+</body>
+</html>

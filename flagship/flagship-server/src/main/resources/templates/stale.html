@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Stale flags')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <h1>Stale flags</h1>
+  <p class="muted">Flags no application has evaluated for 30 days, or that have served one variation to everyone for 14 days.
+    Ask the owner whether the flag and its dead code path can be removed.</p>
+  <p th:if="${#lists.isEmpty(stale)}" class="flash ok">No stale flags. Nice and tidy.</p>
+  <table th:unless="${#lists.isEmpty(stale)}">
+    <tr><th>Flag</th><th>Owner</th><th>Why it is stale</th><th>Last evaluated (UTC)</th></tr>
+    <tr th:each="s : ${stale}">
+      <td><a th:href="@{/p/{p}/flags/{f}(p=${project.key},f=${s.key})}" th:text="${s.key}"></a></td>
+      <td th:text="${s.owner}"></td>
+      <td th:text="${s.reason}"></td>
+      <td class="small" th:text="${s.lastEvaluated != null ? #temporals.format(s.lastEvaluated, 'yyyy-MM-dd HH:mm') : 'never'}"></td>
+    </tr>
+  </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:flagship-${random.uuid};DB_CLOSE_DELAY=-1
+flagship:
+  seed-demo: true
+  scheduler:
+    interval: 500ms
+  sse:
+    heartbeat: 2s
+logging:
+  level:
+    org.hibernate.SQL: WARN

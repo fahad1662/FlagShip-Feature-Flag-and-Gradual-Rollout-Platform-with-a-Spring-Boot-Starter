@@ -1,0 +1,19 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: flagship-sample-app
+
+flagship:
+  server-url: http://localhost:8080
+  sdk-key: sdk-demo-development   # copy from the environment table in the admin app
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,flagship,metrics
+  endpoint:
+    health:
+      show-details: always

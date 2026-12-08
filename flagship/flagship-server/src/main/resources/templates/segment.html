@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Segment')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <div th:replace="~{fragments :: flash}"></div>
+  <h1 th:text="${isNew} ? 'New segment' : 'Segment ' + ${segmentView.entity.key}"></h1>
+  <p th:if="${!isNew}" class="muted"><span th:text="${segmentView.segment.name}"></span>: <span th:text="${segmentView.description}"></span></p>
+  <form class="panel" th:action="@{/p/{p}/segments(p=${project.key})}" method="post">
+    <input type="hidden" name="isNew" th:value="${isNew}">
+    <label>Definition (JSON)</label>
+    <textarea class="code" name="segmentJson" th:text="${segmentJson}"></textarea>
+    <p class="small muted">Excluded users never match; included users always match; everyone else is checked against the condition.
+      A segment change reaches every environment, so it needs approval if any environment requires it.</p>
+    <label>Reason</label><input type="text" name="reason" required>
+    <p th:if="${canEdit}"><button type="submit">Save segment</button></p>
+  </form>
+  <div th:if="${!isNew}" class="panel">
+    <h3 style="margin-top:0">History</h3>
+    <div th:each="v : ${versions}" style="border-top:1px solid var(--border); padding:8px 0">
+      <strong th:text="'v' + ${v.version}"></strong> · <span th:text="${v.summary}"></span>
+      <span class="small muted" th:text="' · ' + ${v.author} + ' · ' + ${#temporals.format(v.createdAt, 'yyyy-MM-dd HH:mm')}"></span>
+      <details><summary class="small">Diff</summary><pre class="diff" th:text="${v.diff}"></pre></details>
+    </div>
+  </div>
+</main>
+</body>
+</html>

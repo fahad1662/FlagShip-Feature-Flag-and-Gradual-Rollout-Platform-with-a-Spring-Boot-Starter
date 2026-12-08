@@ -1,0 +1,25 @@
+# Optional: server + PostgreSQL. Build the jar first with `mvn install -DskipTests`.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: flagship
+      POSTGRES_USER: flagship
+      POSTGRES_PASSWORD: flagship
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  server:
+    image: eclipse-temurin:21-jre
+    depends_on: [db]
+    working_dir: /app
+    volumes:
+      - ./flagship-server/target/flagship-server-1.0.0-SNAPSHOT-exec.jar:/app/server.jar:ro
+    command: ["java", "-jar", "server.jar", "--spring.profiles.active=postgres"]
+    environment:
+      FLAGSHIP_DB_URL: jdbc:postgresql://db:5432/flagship
+      FLAGSHIP_DB_USER: flagship
+      FLAGSHIP_DB_PASSWORD: flagship
+    ports:
+      - "8080:8080"
+volumes:
+  pgdata:

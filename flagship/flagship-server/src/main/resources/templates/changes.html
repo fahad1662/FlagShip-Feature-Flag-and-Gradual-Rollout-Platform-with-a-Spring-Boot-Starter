@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Changes')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+  <div th:replace="~{fragments :: flash}"></div>
+  <h1>Changes</h1>
+  <h2>Waiting</h2>
+  <p class="muted" th:if="${#lists.isEmpty(open)}">Nothing is waiting for approval or scheduled.</p>
+  <div class="panel" th:each="c : ${open}">
+    <div><strong th:text="'#' + ${c.id} + ' · ' + ${c.summary}"></strong>
+      <span class="chip warn" th:text="${c.status}"></span>
+      <span class="chip" th:text="${c.targetType == T(io.flagship.server.domain.TargetType).SEGMENT ? 'segment ' + c.targetKey : c.targetKey + ' in ' + c.environment.key}"></span></div>
+    <div class="small muted" th:text="'by ' + ${c.author} + ' · ' + ${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')} + ' UTC' + (${c.scheduledAt} != null ? ' · runs at ' + ${#temporals.format(c.scheduledAt, 'yyyy-MM-dd HH:mm')} + ' UTC' : '')"></div>
+    <div class="small" th:text="'“' + ${c.reason} + '”'"></div>
+    <pre class="diff" th:text="${c.diff}"></pre>
+    <form class="inline" th:action="@{/changes/{id}/approve(id=${c.id})}" method="post"
+          th:if="${canApprove and c.status.name() == 'PENDING_APPROVAL' and c.author != me}">
+      <input type="hidden" name="projectKey" th:value="${project.key}">
+      <input type="text" name="comment" placeholder="Comment (optional)" style="width:260px">
+      <button class="small" type="submit">Approve</button>
+    </form>
+    <form class="inline" th:action="@{/changes/{id}/reject(id=${c.id})}" method="post" th:if="${canApprove and c.author != me}">
+      <input type="hidden" name="projectKey" th:value="${project.key}">
+      <button class="small secondary" type="submit">Reject</button>
+    </form>
+    <form class="inline" th:action="@{/changes/{id}/cancel(id=${c.id})}" method="post" th:if="${c.author == me}">
+      <input type="hidden" name="projectKey" th:value="${project.key}">
+      <button class="small secondary" type="submit">Cancel</button>
+    </form>
+    <span class="small muted" th:if="${c.author == me and c.status.name() == 'PENDING_APPROVAL'}">You can't approve your own change.</span>
+  </div>
+
+  <h2>Recent</h2>
+  <table>
+    <tr><th>#</th><th>Change</th><th>Target</th><th>Status</th><th>Author / reviewer</th><th>When (UTC)</th><th></th></tr>
+    <tr th:each="c : ${recent}">
+      <td th:text="${c.id}"></td>
+      <td><span th:text="${c.summary}"></span><div class="small muted" th:text="${c.reason}"></div></td>
+      <td class="small" th:text="${c.environment != null ? c.targetKey + ' / ' + c.environment.key : 'segment ' + c.targetKey}"></td>
+      <td><span class="chip" th:classappend="${c.status.name() == 'APPLIED'} ? 'ok' : (${c.status.name() == 'REJECTED' or c.status.name() == 'CONFLICT'} ? 'bad' : '')" th:text="${c.status}"></span></td>
+      <td class="small" th:text="${c.author} + (${c.reviewer} != null ? ' / ' + ${c.reviewer} : '')"></td>
+      <td class="small" th:text="${#temporals.format(c.appliedAt != null ? c.appliedAt : c.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+      <td>
+        <form class="inline" th:action="@{/changes/{id}/rollback(id=${c.id})}" method="post" th:if="${c.status.name() == 'APPLIED' and canEdit}">
+          <input type="hidden" name="projectKey" th:value="${project.key}">
+          <button class="small secondary" type="submit">Roll back</button>
+        </form>
+      </td>
+    </tr>
+  </table>
+</main>
+</body>
+</html>
